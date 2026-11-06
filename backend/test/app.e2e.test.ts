@@ -51,6 +51,22 @@ describe('Today Menu API', () => {
     })
   })
 
+  it('replays guest creation without persisting an anonymous client scope', async () => {
+    const first = await request(app.getHttpServer())
+      .post('/api/v1/auth/guest')
+      .set('Idempotency-Key', 'guest-replay')
+      .send({})
+      .expect(201)
+    const replay = await request(app.getHttpServer())
+      .post('/api/v1/auth/guest')
+      .set('Idempotency-Key', 'guest-replay')
+      .send({})
+      .expect(201)
+
+    expect(replay.headers['idempotency-replayed']).toBe('true')
+    expect(replay.body.accessToken).toBe(first.body.accessToken)
+  })
+
   it('completes a guided session with sessionVersion concurrency', async () => {
     const start = await authorizedPost('/api/v1/recommendation-sessions', {
       mode: 'GUIDED',
@@ -69,7 +85,7 @@ describe('Today Menu API', () => {
     sessionId = session.sessionId
     const answers = [
       ['category', ['KOREAN']],
-      ['mealForm', ['RICE']],
+      ['mealForm', ['RICE_BOWL']],
       ['tastes', ['SPICY']],
       ['situation', ['HEARTY']],
     ] as const
@@ -91,7 +107,7 @@ describe('Today Menu API', () => {
           {
             sessionVersion: 1,
             questionKey: 'mealForm',
-            selectedValues: ['RICE'],
+            selectedValues: ['RICE_BOWL'],
           },
           'stale-in-progress',
         ).expect(409)
@@ -106,7 +122,7 @@ describe('Today Menu API', () => {
       context: {
         contextVersion: 5,
         category: 'KOREAN',
-        mealForm: 'RICE',
+        mealForm: 'RICE_BOWL',
         tastes: ['SPICY'],
         situation: 'HEARTY',
       },
@@ -161,7 +177,7 @@ describe('Today Menu API', () => {
 
   it('replays a request with the same idempotency key', async () => {
     const body = {
-      customFoodName: '비빔밥',
+      recommendationResultId: firstResultId,
       rating: 5,
       eatenAt: '2026-07-28T03:00:00.000Z',
     }
@@ -172,12 +188,23 @@ describe('Today Menu API', () => {
     ).expect(201)
     const replay = await authorizedPost(
       '/api/v1/meal-logs',
-      body,
+      {
+        eatenAt: body.eatenAt,
+        rating: body.rating,
+        recommendationResultId: body.recommendationResultId,
+      },
       'meal-log-replay',
     ).expect(201)
 
     expect(replay.headers['idempotency-replayed']).toBe('true')
     expect(replay.body.mealLogId).toBe(first.body.mealLogId)
+
+    const conflictingReuse = await authorizedPost(
+      '/api/v1/meal-logs',
+      { ...body, rating: 4 },
+      'meal-log-replay',
+    ).expect(409)
+    expect(conflictingReuse.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED')
 
     const listed = await request(app.getHttpServer())
       .get('/api/v1/meal-logs')
@@ -189,6 +216,11 @@ describe('Today Menu API', () => {
       offset: 0,
     })
     expect(listed.body.items[0].mealLogId).toBe(first.body.mealLogId)
+    expect(listed.body.items[0].food).toMatchObject({
+      id: expect.any(String),
+      name: '제육덮밥',
+      category: 'KOREAN',
+    })
   })
 
   it('reports personalized recommendation eligibility', async () => {

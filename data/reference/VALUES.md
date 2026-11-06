@@ -32,6 +32,9 @@ API와 DB enum 값은 `UPPER_SNAKE_CASE`를 사용합니다. 질문 문구와 �
 - `MealLogSource`: `MANUAL`, `RECOMMENDATION`
 - `UploadStatus`: `PENDING`, `READY`, `FAILED`, `DELETED`
 - `FoodAttributeDimension`: `MEAL_FORM`, `TASTE`, `SITUATION`, `BUDGET`, `FEATURE`
+- `GuestTokenHashAlgorithm`: `SHA256`
+- `IdempotencyScopeType`: `ACTOR`, `ANONYMOUS`
+- `IdempotencyStatus`: `IN_PROGRESS`, `COMPLETED`
 
 ## Context 계약
 

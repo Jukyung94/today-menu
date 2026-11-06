@@ -4,6 +4,9 @@ import { FeedbackController } from './feedback.controller'
 import { FEEDBACK_REPOSITORY } from './feedback.repository'
 import { FeedbackService } from './feedback.service'
 import { InMemoryFeedbackRepository } from './in-memory-feedback.repository'
+import { BackendConfigService, PersistenceAdapter } from '../database/backend-config.service'
+import { PrismaService } from '../database/prisma.service'
+import { PrismaFeedbackRepository } from './prisma-feedback.repository'
 
 @Module({
   imports: [RecommendationModule],
@@ -12,7 +15,14 @@ import { InMemoryFeedbackRepository } from './in-memory-feedback.repository'
     FeedbackService,
     {
       provide: FEEDBACK_REPOSITORY,
-      useClass: InMemoryFeedbackRepository,
+      inject: [BackendConfigService, PrismaService],
+      useFactory: (
+        config: BackendConfigService,
+        prisma: PrismaService,
+      ) =>
+        config.persistenceAdapter === PersistenceAdapter.DATABASE
+          ? new PrismaFeedbackRepository(prisma)
+          : new InMemoryFeedbackRepository(),
     },
   ],
 })

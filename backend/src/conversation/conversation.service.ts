@@ -5,10 +5,12 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import { PreferenceService } from '../preference/preference.service'
+import { IdempotencyService } from '../idempotency/idempotency.service'
 import { RecommendationService } from '../recommendation/recommendation.service'
 import {
   RecommendationMode,
@@ -36,6 +38,7 @@ export class ConversationService {
     private readonly repository: ConversationRepository,
     private readonly recommendationService: RecommendationService,
     private readonly preferenceService: PreferenceService,
+    private readonly idempotency: IdempotencyService,
   ) {}
 
   async start(actorId: string, dto: StartRecommendationDto) {
@@ -66,9 +69,28 @@ export class ConversationService {
         })
       }
       session.context.attributes = { personalized: true }
-      await this.complete(session)
     }
 
+    if (dto.mode === RecommendationMode.PERSONALIZED_RANDOM) {
+      const plan = await this.buildRecommendationPlan(session)
+      session.recommendations = plan.items
+      session.status = ConversationStatus.COMPLETED
+      session.completedAt = new Date().toISOString()
+      const response = this.toResponse(session)
+      const completed = await this.repository.createAndComplete(
+        session,
+        plan.records,
+        () => this.completeManagedIdempotency(response, 201),
+      )
+      if (!completed) {
+        throw new ConflictException({
+          code: 'SESSION_VERSION_CONFLICT',
+          message:
+            'The recommendation session changed while results were generated.',
+        })
+      }
+      return response
+    }
     await this.repository.create(session)
     return this.toResponse(session)
   }
@@ -114,11 +136,12 @@ export class ConversationService {
     }
     this.validateSelectedValues(question.key, question.selectionType, question.options, dto.selectedValues)
 
-    session.answers.push({
+    const answer = {
       questionKey: dto.questionKey,
       selectedValues: dto.selectedValues,
       answeredAt: new Date().toISOString(),
-    })
+    }
+    session.answers.push(answer)
     session.context = this.applyAnswer(
       session.context,
       dto.questionKey,
@@ -126,11 +149,29 @@ export class ConversationService {
     )
     session.version += 1
 
-    if (session.answers.length === RECOMMENDATION_QUESTIONS.length) {
-      await this.complete(session)
+    const isFinalAnswer =
+      session.answers.length === RECOMMENDATION_QUESTIONS.length
+    let saved: boolean
+    if (isFinalAnswer) {
+      const plan = await this.buildRecommendationPlan(session)
+      session.recommendations = plan.items
+      session.status = ConversationStatus.COMPLETED
+      session.completedAt = new Date().toISOString()
+      const response = this.toResponse(session)
+      saved = await this.repository.commitAnswerAndComplete(
+        session,
+        dto.sessionVersion,
+        answer,
+        plan.records,
+        () => this.completeManagedIdempotency(response, 200),
+      )
+    } else {
+      saved = await this.repository.commitAnswer(
+        session,
+        dto.sessionVersion,
+        answer,
+      )
     }
-
-    const saved = await this.repository.saveIfVersion(session, dto.sessionVersion)
     if (!saved) {
       throw new ConflictException({
         code: 'SESSION_VERSION_CONFLICT',
@@ -140,14 +181,19 @@ export class ConversationService {
     return this.toResponse(session)
   }
 
-  private async complete(session: RecommendationSession): Promise<void> {
-    session.recommendations = await this.recommendationService.recommend({
+  private async buildRecommendationPlan(session: RecommendationSession) {
+    const plan = await this.recommendationService.recommend({
       actorId: session.actorId,
       sessionId: session.id,
       context: session.context,
     })
-    session.status = ConversationStatus.COMPLETED
-    session.completedAt = new Date().toISOString()
+    if (plan.records.length === 0) {
+      throw new ServiceUnavailableException({
+        code: 'RECOMMENDATION_CATALOG_UNAVAILABLE',
+        message: 'No active foods are available for recommendation.',
+      })
+    }
+    return plan
   }
 
   private async getOwnedSession(
@@ -244,6 +290,26 @@ export class ConversationService {
       nextQuestion: RECOMMENDATION_QUESTIONS[session.answers.length],
       createdAt: session.createdAt,
       expiresAt: session.expiresAt,
+    }
+  }
+
+  private async completeManagedIdempotency(
+    response: unknown,
+    statusCode: number,
+  ): Promise<void> {
+    if (!this.idempotency.hasManagedReservation()) {
+      return
+    }
+    const completed = await this.idempotency.completeManagedReservation({
+      statusCode,
+      body: response,
+      headers: {},
+    })
+    if (!completed) {
+      throw new ConflictException({
+        code: 'IDEMPOTENCY_LEASE_LOST',
+        message: 'The idempotency request lease was no longer valid.',
+      })
     }
   }
 }

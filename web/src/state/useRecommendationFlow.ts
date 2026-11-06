@@ -3,7 +3,8 @@ import {
   ApiError,
   apiClient,
   clearRecommendationSessionId,
-  ensureGuestAuth,
+  executeAuthenticatedMutation,
+  executeAuthenticatedQuery,
   readRecommendationSessionId,
   saveRecommendationSessionId,
   type AnswerValue,
@@ -33,12 +34,15 @@ const initialState: RecommendationFlowState = {
 export function useRecommendationFlow(mode: RecommendationMode) {
   const [state, setState] = useState(initialState);
   const started = useRef(false);
+  const startInFlight = useRef(false);
+  const answerInFlight = useRef(false);
 
   const start = useCallback(
     async (forceNew = false) => {
+      if (startInFlight.current) return;
+      startInFlight.current = true;
       setState({ status: "LOADING", session: null, error: null });
       try {
-        await ensureGuestAuth();
         const savedSessionId = forceNew
           ? null
           : readRecommendationSessionId();
@@ -46,22 +50,30 @@ export function useRecommendationFlow(mode: RecommendationMode) {
 
         if (savedSessionId) {
           try {
-            session =
-              await apiClient.getRecommendationSession(savedSessionId);
+            session = await executeAuthenticatedQuery(() =>
+              apiClient.getRecommendationSession(savedSessionId),
+            );
             if (session.mode !== mode) {
-              session = await apiClient.createRecommendationSession({ mode });
+              session = await executeAuthenticatedMutation((options) =>
+                apiClient.createRecommendationSession({ mode }, options),
+              );
             }
           } catch (error) {
             if (
               error instanceof ApiError &&
-              error.code !== "SESSION_EXPIRED"
+              error.code !== "SESSION_EXPIRED" &&
+              error.code !== "SESSION_NOT_FOUND"
             ) {
               throw error;
             }
-            session = await apiClient.createRecommendationSession({ mode });
+            session = await executeAuthenticatedMutation((options) =>
+              apiClient.createRecommendationSession({ mode }, options),
+            );
           }
         } else {
-          session = await apiClient.createRecommendationSession({ mode });
+          session = await executeAuthenticatedMutation((options) =>
+            apiClient.createRecommendationSession({ mode }, options),
+          );
         }
 
         saveRecommendationSessionId(session.sessionId);
@@ -75,6 +87,8 @@ export function useRecommendationFlow(mode: RecommendationMode) {
               ? error.message
               : "추천을 시작하지 못했습니다.",
         });
+      } finally {
+        startInFlight.current = false;
       }
     },
     [mode],
@@ -96,6 +110,8 @@ export function useRecommendationFlow(mode: RecommendationMode) {
       ) {
         return;
       }
+      if (answerInFlight.current) return;
+      answerInFlight.current = true;
       const question = session.nextQuestion;
 
       setState((current) => ({
@@ -104,11 +120,17 @@ export function useRecommendationFlow(mode: RecommendationMode) {
         error: null,
       }));
       try {
-        const next = await apiClient.submitAnswer(session.sessionId, {
-          sessionVersion: session.version,
-          questionKey: question.key,
-          selectedValues,
-        });
+        const next = await executeAuthenticatedMutation((options) =>
+          apiClient.submitAnswer(
+            session.sessionId,
+            {
+              sessionVersion: session.version,
+              questionKey: question.key,
+              selectedValues,
+            },
+            options,
+          ),
+        );
         setState({ status: "READY", session: next, error: null });
       } catch (error) {
         let failure: unknown = error;
@@ -118,8 +140,8 @@ export function useRecommendationFlow(mode: RecommendationMode) {
         ) {
           setState((current) => ({ ...current, status: "RECOVERING" }));
           try {
-            const recovered = await apiClient.getRecommendationSession(
-              session.sessionId,
+            const recovered = await executeAuthenticatedQuery(() =>
+              apiClient.getRecommendationSession(session.sessionId),
             );
             setState({ status: "READY", session: recovered, error: null });
             return;
@@ -135,6 +157,8 @@ export function useRecommendationFlow(mode: RecommendationMode) {
               ? failure.message
               : "답변을 저장하지 못했습니다.",
         }));
+      } finally {
+        answerInFlight.current = false;
       }
     },
     [state.session, state.status],

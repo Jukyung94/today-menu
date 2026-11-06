@@ -30,6 +30,7 @@ export class FeedbackService {
     const feedback = {
       id: randomUUID(),
       actorId,
+      sessionId: result.sessionId,
       resultId: dto.resultId,
       actionType: dto.actionType,
       ...(dto.rating === undefined ? {} : { rating: dto.rating }),

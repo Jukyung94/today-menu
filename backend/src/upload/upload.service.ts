@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import {
   OBJECT_STORAGE_PROVIDER,
   type ObjectStorageProvider,
@@ -47,7 +47,7 @@ export class UploadService {
     }
 
     const uploadId = randomUUID()
-    await this.storageProvider.put({
+    const storageObject = await this.storageProvider.put({
       key: `${actorId}/${uploadId}`,
       contentType: file.mimetype,
       bytes: file.buffer,
@@ -59,6 +59,8 @@ export class UploadService {
       originalFileName: file.originalname,
       mimeType: file.mimetype,
       size: file.size,
+      ...storageObject,
+      checksumSha256: createHash('sha256').update(file.buffer).digest('hex'),
       status: UploadStatus.READY,
       createdAt: new Date().toISOString(),
     }
@@ -75,7 +77,11 @@ export class UploadService {
 
   async assertOwned(uploadId: string, actorId: string): Promise<void> {
     const upload = await this.repository.findById(uploadId)
-    if (!upload || upload.actorId !== actorId) {
+    if (
+      !upload ||
+      upload.actorId !== actorId ||
+      upload.status !== UploadStatus.READY
+    ) {
       throw new NotFoundException({
         code: 'UPLOAD_NOT_FOUND',
         message: 'The upload was not found.',

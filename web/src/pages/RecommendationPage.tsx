@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   apiClient,
-  ensureGuestAuth,
+  executeAuthenticatedMutation,
+  executeAuthenticatedQuery,
   type AnswerValue,
   type MealLog,
   type MenuRecommendation,
@@ -12,16 +13,36 @@ import { useRecommendationFlow } from "../state/useRecommendationFlow";
 
 type View = "flow" | "log" | "history";
 
+const contextValueLabels: Record<string, string> = {
+  KOREAN: "한식",
+  CHINESE: "중식",
+  WESTERN: "양식",
+  JAPANESE: "일식",
+  RICE_BOWL: "밥",
+  NOODLE: "면",
+  SOUP_STEW: "국물",
+  SALAD: "가벼운 메뉴",
+  SPICY: "매콤한 맛",
+  MILD: "담백한 맛",
+  FRESH: "시원한 맛",
+  SOLO: "혼자 먹어요",
+  HEARTY: "든든하게",
+  QUICK: "빨리 먹고 싶어요",
+  GROUP: "여럿이 함께",
+};
+
 function contextLabels(context: RecommendationContext) {
   return [
     context.category,
     context.mealForm,
     ...(context.tastes ?? []),
     context.situation,
-  ].filter(
-    (value): value is string =>
-      Boolean(value) && value !== "ANY" && value !== "UNKNOWN",
-  );
+  ]
+    .filter(
+      (value): value is string =>
+        Boolean(value) && value !== "ANY" && value !== "UNKNOWN",
+    )
+    .map((value) => contextValueLabels[value] ?? value);
 }
 
 function foodEmoji(name: string) {
@@ -69,6 +90,8 @@ export function RecommendationPage() {
   const [history, setHistory] = useState<MealLog[]>([]);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const saveInFlight = useRef(false);
+  const uploadedPhoto = useRef<{ file: File; uploadId: string } | null>(null);
 
   const question =
     flow.session?.status === "IN_PROGRESS"
@@ -88,8 +111,9 @@ export function RecommendationPage() {
       setHistoryLoading(true);
       setHistoryError(null);
       try {
-        await ensureGuestAuth();
-        const logs = await apiClient.listMealLogs();
+        const logs = await executeAuthenticatedQuery(() =>
+          apiClient.listMealLogs(),
+        );
         if (active) setHistory(logs);
       } catch (error) {
         if (active) {
@@ -127,30 +151,56 @@ export function RecommendationPage() {
     setSaved(false);
     setFormError(null);
     setView("log");
-    void apiClient
-      .submitFeedback({
-        resultId: result.resultId,
-        actionType: "SELECTED",
-      })
-      .catch(() => undefined);
+    void executeAuthenticatedMutation((options) =>
+      apiClient.submitFeedback(
+        {
+          resultId: result.resultId,
+          actionType: "SELECTED",
+        },
+        options,
+      ),
+    ).catch((error: unknown) => {
+      setFormError(
+        error instanceof Error
+          ? `메뉴 선택을 반영하지 못했습니다: ${error.message}`
+          : "메뉴 선택을 반영하지 못했습니다.",
+      );
+    });
   }
 
   async function saveMealLog(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedResult || saving) return;
+    if (!selectedResult || saving || saveInFlight.current) return;
+    saveInFlight.current = true;
     setSaving(true);
     setSaved(false);
     setFormError(null);
     try {
-      const uploaded = photo ? await apiClient.upload(photo) : null;
-      await apiClient.createMealLog({
-        recommendationResultId: selectedResult.resultId,
-        foodId: selectedResult.food.id,
-        rating,
-        note: note.trim() || undefined,
-        photoIds: uploaded ? [uploaded.id] : undefined,
-        eatenAt: new Date().toISOString(),
-      });
+      let uploadId: string | undefined;
+      if (photo) {
+        if (uploadedPhoto.current?.file === photo) {
+          uploadId = uploadedPhoto.current.uploadId;
+        } else {
+          const uploaded = await executeAuthenticatedMutation((options) =>
+            apiClient.upload(photo, options),
+          );
+          uploadId = uploaded.id;
+          uploadedPhoto.current = { file: photo, uploadId };
+        }
+      }
+      await executeAuthenticatedMutation((options) =>
+        apiClient.createMealLog(
+          {
+            recommendationResultId: selectedResult.resultId,
+            foodId: selectedResult.food.id,
+            rating,
+            note: note.trim() || undefined,
+            photoIds: uploadId ? [uploadId] : undefined,
+            eatenAt: new Date().toISOString(),
+          },
+          options,
+        ),
+      );
       setSaved(true);
     } catch (error) {
       setFormError(
@@ -160,6 +210,7 @@ export function RecommendationPage() {
       );
     } finally {
       setSaving(false);
+      saveInFlight.current = false;
     }
   }
 
@@ -398,7 +449,10 @@ export function RecommendationPage() {
                 type="file"
                 accept="image/*"
                 onChange={(event) =>
-                  setPhoto(event.target.files?.[0] ?? null)
+                  {
+                    uploadedPhoto.current = null;
+                    setPhoto(event.target.files?.[0] ?? null);
+                  }
                 }
               />
               <b>＋</b>
@@ -449,7 +503,7 @@ export function RecommendationPage() {
             </article>
             <article>
               <small>사진이 있는 기록</small>
-              <strong>{history.filter((log) => log.photoUrl).length}장</strong>
+              <strong>{history.filter((log) => log.photoIds.length > 0).length}장</strong>
             </article>
           </div>
           <p className="recent-title">최근 기록</p>
@@ -466,10 +520,10 @@ export function RecommendationPage() {
                 {log.menuName}
                 <span>
                   {log.note ?? `만족도 ${log.rating}점`}
-                  {log.photoUrl ? " · 사진 1장" : ""}
+                  {log.photoIds.length > 0 ? " · 사진 1장" : ""}
                 </span>
               </strong>
-              <b>{log.menuEmoji ?? foodEmoji(log.menuName)}</b>
+              <b>{foodEmoji(log.menuName)}</b>
             </article>
           ))}
         </section>

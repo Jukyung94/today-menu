@@ -4,6 +4,12 @@ export interface MealLog {
   recommendationResultId?: string
   foodId?: string
   customFoodName?: string
+  food?: {
+    id: string
+    name: string
+    category?: string
+    imageUrl?: string
+  }
   rating: number
   note?: string
   photoIds: string[]

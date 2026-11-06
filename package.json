@@ -9,6 +9,10 @@
     "dev:backend": "npm --prefix backend run dev",
     "build:backend": "npm --prefix backend run build",
     "start:backend": "npm --prefix backend run start",
+    "test:backend": "npm --prefix backend test",
+    "test:web": "npm --prefix web run test:http",
+    "verify:data": "npm --prefix data run verify:sql",
+    "smoke:integration": "npm --prefix backend run smoke:integration",
     "start:mobile": "npm --prefix mobile run start",
     "android": "npm --prefix mobile run android",
     "ios": "npm --prefix mobile run ios"

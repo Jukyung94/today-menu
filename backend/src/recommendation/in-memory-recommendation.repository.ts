@@ -7,7 +7,7 @@ const FOODS: Food[] = [
     id: '10000000-0000-4000-8000-000000000001',
     name: '제육덮밥',
     category: 'KOREAN',
-    mealForm: 'RICE',
+    mealForm: 'RICE_BOWL',
     tastes: ['SPICY', 'SAVORY'],
     situations: ['SOLO', 'HEARTY', 'QUICK'],
     attributes: ['WARM'],
@@ -17,7 +17,7 @@ const FOODS: Food[] = [
     id: '10000000-0000-4000-8000-000000000002',
     name: '김치찌개',
     category: 'KOREAN',
-    mealForm: 'SOUP',
+    mealForm: 'SOUP_STEW',
     tastes: ['SPICY', 'SAVORY'],
     situations: ['SOLO', 'HEARTY', 'GROUP'],
     attributes: ['WARM'],
@@ -28,7 +28,7 @@ const FOODS: Food[] = [
     name: '냉모밀',
     category: 'JAPANESE',
     mealForm: 'NOODLE',
-    tastes: ['REFRESHING', 'MILD'],
+    tastes: ['FRESH', 'MILD'],
     situations: ['SOLO', 'QUICK'],
     attributes: ['COLD', 'LIGHT'],
     estimatedPrice: 9500,
@@ -37,7 +37,7 @@ const FOODS: Food[] = [
     id: '10000000-0000-4000-8000-000000000004',
     name: '마파두부 덮밥',
     category: 'CHINESE',
-    mealForm: 'RICE',
+    mealForm: 'RICE_BOWL',
     tastes: ['SPICY', 'SAVORY'],
     situations: ['SOLO', 'HEARTY'],
     attributes: ['WARM'],
@@ -57,8 +57,8 @@ const FOODS: Food[] = [
     id: '10000000-0000-4000-8000-000000000006',
     name: '연어 샐러드',
     category: 'WESTERN',
-    mealForm: 'LIGHT',
-    tastes: ['REFRESHING', 'MILD'],
+    mealForm: 'SALAD',
+    tastes: ['FRESH', 'MILD'],
     situations: ['SOLO', 'QUICK'],
     attributes: ['COLD', 'LIGHT'],
     estimatedPrice: 13000,
@@ -73,6 +73,11 @@ export class InMemoryRecommendationRepository
 
   async listFoods(): Promise<Food[]> {
     return structuredClone(FOODS)
+  }
+
+  async findFoodById(foodId: string): Promise<Food | null> {
+    const food = FOODS.find((candidate) => candidate.id === foodId)
+    return food ? structuredClone(food) : null
   }
 
   async saveResults(results: RecommendationResult[]): Promise<void> {

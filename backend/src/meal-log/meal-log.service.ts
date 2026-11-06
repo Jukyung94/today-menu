@@ -12,6 +12,7 @@ import {
   MEAL_LOG_REPOSITORY,
   type MealLogRepository,
 } from './meal-log.repository'
+import type { MealLog } from './meal-log.types'
 
 @Injectable()
 export class MealLogService {
@@ -33,6 +34,7 @@ export class MealLogService {
         },
       })
     }
+    let food: MealLog['food'] | undefined
     if (dto.recommendationResultId) {
       const result = await this.recommendationService.findOwnedResult(
         dto.recommendationResultId,
@@ -44,6 +46,18 @@ export class MealLogService {
           message: 'The recommendation result was not found.',
         })
       }
+      food = toMealLogFood(result.foodSnapshot)
+    } else if (dto.foodId) {
+      const foundFood = await this.recommendationService.findFoodById(
+        dto.foodId,
+      )
+      if (!foundFood) {
+        throw new NotFoundException({
+          code: 'FOOD_NOT_FOUND',
+          message: 'The food was not found.',
+        })
+      }
+      food = toMealLogFood(foundFood)
     }
     for (const photoId of dto.photoIds ?? []) {
       await this.uploadService.assertOwned(photoId, actorId)
@@ -60,6 +74,7 @@ export class MealLogService {
       ...(dto.customFoodName?.trim()
         ? { customFoodName: dto.customFoodName.trim() }
         : {}),
+      ...(food ? { food } : {}),
       rating: dto.rating,
       ...(dto.note?.trim() ? { note: dto.note.trim() } : {}),
       photoIds: dto.photoIds ?? [],
@@ -88,5 +103,19 @@ export class MealLogService {
   private toResponse(mealLog: Awaited<ReturnType<MealLogRepository['listByActor']>>[number]) {
     const { id, actorId: _actorId, ...response } = mealLog
     return { mealLogId: id, ...response }
+  }
+}
+
+function toMealLogFood(food: {
+  id: string
+  name: string
+  category: string
+  imageUrl?: string
+}): NonNullable<MealLog['food']> {
+  return {
+    id: food.id,
+    name: food.name,
+    category: food.category,
+    ...(food.imageUrl ? { imageUrl: food.imageUrl } : {}),
   }
 }

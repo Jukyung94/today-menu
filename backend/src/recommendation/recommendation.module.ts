@@ -3,6 +3,9 @@ import { LlmModule } from '../llm/llm.module'
 import { InMemoryRecommendationRepository } from './in-memory-recommendation.repository'
 import { RECOMMENDATION_REPOSITORY } from './recommendation.repository'
 import { RecommendationService } from './recommendation.service'
+import { BackendConfigService, PersistenceAdapter } from '../database/backend-config.service'
+import { PrismaService } from '../database/prisma.service'
+import { PrismaRecommendationRepository } from './prisma-recommendation.repository'
 
 @Module({
   imports: [LlmModule],
@@ -10,7 +13,14 @@ import { RecommendationService } from './recommendation.service'
     RecommendationService,
     {
       provide: RECOMMENDATION_REPOSITORY,
-      useClass: InMemoryRecommendationRepository,
+      inject: [BackendConfigService, PrismaService],
+      useFactory: (
+        config: BackendConfigService,
+        prisma: PrismaService,
+      ) =>
+        config.persistenceAdapter === PersistenceAdapter.DATABASE
+          ? new PrismaRecommendationRepository(prisma)
+          : new InMemoryRecommendationRepository(),
     },
   ],
   exports: [RecommendationService, RECOMMENDATION_REPOSITORY],

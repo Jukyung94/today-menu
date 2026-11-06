@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   apiClient,
-  ensureGuestAuth,
+  executeAuthenticatedQuery,
   type RecommendationEligibility,
 } from "../api";
 
@@ -21,8 +21,9 @@ export function ModePage() {
     let active = true;
     async function load() {
       try {
-        await ensureGuestAuth();
-        const data = await apiClient.getRecommendationEligibility();
+        const data = await executeAuthenticatedQuery(() =>
+          apiClient.getRecommendationEligibility(),
+        );
         if (active) setEligibility({ status: "READY", data });
       } catch (error) {
         if (active) {

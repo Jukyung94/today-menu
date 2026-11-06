@@ -20,10 +20,10 @@ export const RECOMMENDATION_QUESTIONS: RecommendationQuestion[] = [
     description: '오늘은 어떤 한 끼를 원하시나요?',
     selectionType: 'SINGLE',
     options: [
-      { value: 'RICE', label: '밥', icon: '🍚' },
+      { value: 'RICE_BOWL', label: '밥', icon: '🍚' },
       { value: 'NOODLE', label: '면', icon: '🍜' },
-      { value: 'SOUP', label: '국물', icon: '🥘' },
-      { value: 'LIGHT', label: '가벼운 메뉴', icon: '🥗' },
+      { value: 'SOUP_STEW', label: '국물', icon: '🥘' },
+      { value: 'SALAD', label: '가벼운 메뉴', icon: '🥗' },
       { value: 'ANY', label: '상관없어요', icon: '✨' },
     ],
   },
@@ -35,7 +35,7 @@ export const RECOMMENDATION_QUESTIONS: RecommendationQuestion[] = [
     options: [
       { value: 'SPICY', label: '매콤한 맛', icon: '🌶️' },
       { value: 'MILD', label: '담백한 맛', icon: '🫧' },
-      { value: 'REFRESHING', label: '시원한 맛', icon: '❄️' },
+      { value: 'FRESH', label: '시원한 맛', icon: '❄️' },
       { value: 'ANY', label: '상관없어요', icon: '✨' },
     ],
   },

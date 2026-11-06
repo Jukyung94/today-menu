@@ -7,5 +7,6 @@ export interface LlmProvider {
     food: Food
     context: RecommendationContext
     matchedLabels: string[]
+    timeoutMs?: number
   }): Promise<string | null>
 }

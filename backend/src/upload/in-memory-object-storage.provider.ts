@@ -12,10 +12,15 @@ export class InMemoryObjectStorageProvider implements ObjectStorageProvider {
     key: string
     contentType: string
     bytes: Buffer
-  }): Promise<void> {
+  }) {
     this.objects.set(input.key, {
       contentType: input.contentType,
       bytes: Buffer.from(input.bytes),
     })
+    return {
+      storageProvider: 'IN_MEMORY',
+      bucket: 'meal-photos',
+      objectKey: input.key,
+    }
   }
 }

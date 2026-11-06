@@ -20,7 +20,11 @@ export interface RecommendationQuestion {
   description?: string;
   selectionType: "SINGLE" | "MULTIPLE" | "NUMBER";
   options?: QuestionOption[];
-  input?: Record<string, unknown>;
+  input?: {
+    min?: number;
+    max?: number;
+    unit?: string;
+  };
 }
 
 export interface RecommendationContext {
@@ -30,8 +34,8 @@ export interface RecommendationContext {
   tastes?: string[];
   situation?: string;
   budgetMax?: number;
-  constraints?: string[];
-  location?: string;
+  constraints?: string[] | { excludedFeatures?: string[] };
+  location?: string | { latitude: number; longitude: number };
   attributes?: Record<string, unknown>;
 }
 
@@ -91,13 +95,14 @@ export interface Upload {
 
 export interface MealLog {
   id: string;
-  menuId?: string;
+  recommendationResultId?: string;
+  foodId?: string;
   menuName: string;
-  menuEmoji?: string;
   rating: number;
   note?: string;
-  photoUrl?: string;
+  photoIds: string[];
   eatenAt: string;
+  createdAt: string;
 }
 
 export interface CreateRecommendationSessionInput {
@@ -130,4 +135,9 @@ export interface CreateMealLogInput {
   note?: string;
   photoIds?: string[];
   eatenAt?: string;
+}
+
+export interface MutationOptions {
+  /** A retried logical mutation must reuse this exact value. */
+  idempotencyKey?: string;
 }

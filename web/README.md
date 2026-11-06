@@ -12,7 +12,10 @@ React, Vite, TypeScript 기반 브라우저용 Today Menu 서비스입니다.
 
 ## 현재 상태
 
-기존 모바일 우선 목업을 보존한 상태입니다. 질문, 추천 메뉴, 기록은 아직 컴포넌트 내부의 고정 데이터이며 Backend API와 연결되지 않았습니다.
+기존 모바일 우선 목업의 시각적 기준을 유지하면서, 화면의 추천·기록 상태는
+`ApiClient`를 통해 공급합니다. 기본 실행은 외부 인프라가 필요 없는 mock이며,
+HTTP mode는 NestJS `/api/v1` 계약을 직접 사용합니다. HTTP 연결 또는 응답 형식
+실패 시 mock으로 자동 전환하지 않고 화면에 오류를 표시합니다.
 
 ## MVP 목표
 
@@ -30,15 +33,23 @@ npm.cmd install
 npm.cmd run dev
 npm.cmd run build
 npm.cmd run lint
+npm.cmd run test:http
 ```
 
-기본값은 Backend 없이 동작하는 in-memory mock adapter입니다. 실제 API를
-사용할 때는 `.env.local`에 다음 값을 설정합니다.
+기본값은 Backend 없이 동작하는 in-memory mock adapter입니다. 실제 NestJS API를
+사용하려면 Backend를 먼저 `http://localhost:4000`에서 실행하고, Web의
+`.env.local`에 다음 값을 설정합니다. `.env.local`은 저장소에 포함하지 않으며,
+서버 비밀값을 Web 환경변수에 넣지 않습니다.
 
 ```text
 VITE_API_MODE=http
 VITE_API_BASE_URL=/api/v1
+VITE_API_PROXY_TARGET=http://localhost:4000
 ```
+
+`npm.cmd run dev`의 Vite proxy가 `/api/*`를 `VITE_API_PROXY_TARGET`으로
+전달합니다. 배포 환경에서는 같은 origin reverse proxy를 사용하거나
+`VITE_API_BASE_URL`을 공개 API base URL로 설정해야 합니다.
 
 ## 현재 구조
 
@@ -54,9 +65,17 @@ src/pages                        기존 목업의 화면 구조
 
 - Guest 토큰과 진행 중인 추천 세션 ID는 탭 단위 `sessionStorage`에
   저장합니다.
-- `useRecommendationFlow`가 세션 생성·복구, 답변 제출, 로딩·오류,
+- `HttpApiClient`는 Backend의 `minimumHistoryDays`, `uploadId`, meal-log
+  page wrapper를 화면 모델로 정규화합니다. API가 다른 형식을 반환하면
+  성공으로 처리하지 않습니다.
+- `useRecommendationFlow`가 세션 생성·복구, 답변 제출, 로딩·오류와
   `sessionVersion` 충돌 시 최신 세션 재조회를 담당합니다.
+- 모든 mutation은 새 `Idempotency-Key`를 만들고, 전송 실패 재시도와 guest
+  token 재발급 뒤의 같은 논리 요청에서는 동일 키를 다시 사용합니다.
 - 질문 수, 문구, 선택지는 컴포넌트가 아니라 API 응답을 기준으로
   렌더링합니다.
-- `VITE_API_MODE=http` 전환 전에는 [HANDOFF.md](./HANDOFF.md)의 미확정
-  응답 계약을 Backend와 맞춰야 합니다.
+- HTTP mode의 실제 Backend e2e 검증은 Backend가 DATABASE adapter로 실행된
+  환경에서 별도로 수행해야 합니다.
+- `npm.cmd run test:http`은 실제 네트워크를 호출하지 않는 HTTP adapter
+  fixture 검증입니다. NestJS의 eligibility, upload, meal-log page 응답
+  정규화와 upload 전송 재시도의 동일 `Idempotency-Key`를 확인합니다.

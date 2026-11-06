@@ -5,5 +5,9 @@ export interface ObjectStorageProvider {
     key: string
     contentType: string
     bytes: Buffer
-  }): Promise<void>
+  }): Promise<{
+    storageProvider: string
+    bucket: string
+    objectKey: string
+  }>
 }

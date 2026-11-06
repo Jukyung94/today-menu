@@ -5,11 +5,13 @@ import type {
   CreateRecommendationSessionInput,
   MealLog,
   MenuRecommendation,
+  MutationOptions,
   RecommendationContext,
   RecommendationEligibility,
   RecommendationQuestion,
   RecommendationSession,
   SubmitAnswerInput,
+  SubmitFeedbackInput,
   Upload,
 } from "./types";
 
@@ -20,11 +22,11 @@ const questions: RecommendationQuestion[] = [
     description: "오늘의 기분에 가장 가까운 것을 골라주세요.",
     selectionType: "SINGLE",
     options: [
-      { value: "한식", icon: "🍚", label: "한식" },
-      { value: "중식", icon: "🥟", label: "중식" },
-      { value: "양식", icon: "🍝", label: "양식" },
-      { value: "일식", icon: "🍣", label: "일식" },
-      { value: "ANY", label: "잘 모르겠어요", isFallback: true },
+      { value: "KOREAN", icon: "🍚", label: "한식" },
+      { value: "CHINESE", icon: "🥟", label: "중식" },
+      { value: "WESTERN", icon: "🍝", label: "양식" },
+      { value: "JAPANESE", icon: "🍣", label: "일식" },
+      { value: "ANY", icon: "✨", label: "상관없어요" },
     ],
   },
   {
@@ -33,24 +35,23 @@ const questions: RecommendationQuestion[] = [
     description: "오늘은 어떤 한 끼를 원하시나요?",
     selectionType: "SINGLE",
     options: [
-      { value: "밥", icon: "🍚", label: "밥" },
-      { value: "면", icon: "🍜", label: "면" },
-      { value: "국물", icon: "🥘", label: "국물" },
-      { value: "가벼운 메뉴", icon: "🥗", label: "가벼운 메뉴" },
-      { value: "ANY", label: "잘 모르겠어요", isFallback: true },
+      { value: "RICE_BOWL", icon: "🍚", label: "밥" },
+      { value: "NOODLE", icon: "🍜", label: "면" },
+      { value: "SOUP_STEW", icon: "🥘", label: "국물" },
+      { value: "SALAD", icon: "🥗", label: "가벼운 메뉴" },
+      { value: "ANY", icon: "✨", label: "상관없어요" },
     ],
   },
   {
     key: "tastes",
     text: "오늘은 어떤 맛인가요?",
-    description: "취향에 맞춰 다음 질문을 바꿔드릴게요.",
-    selectionType: "SINGLE",
+    description: "하나 이상의 맛을 골라주세요.",
+    selectionType: "MULTIPLE",
     options: [
-      { value: "매콤한 맛", icon: "🌶️", label: "매콤한 맛" },
-      { value: "담백한 맛", icon: "🫧", label: "담백한 맛" },
-      { value: "시원한 맛", icon: "❄️", label: "시원한 맛" },
+      { value: "SPICY", icon: "🌶️", label: "매콤한 맛" },
+      { value: "MILD", icon: "🫧", label: "담백한 맛" },
+      { value: "FRESH", icon: "❄️", label: "시원한 맛" },
       { value: "ANY", icon: "✨", label: "상관없어요" },
-      { value: "UNKNOWN", label: "잘 모르겠어요", isFallback: true },
     ],
   },
   {
@@ -59,15 +60,15 @@ const questions: RecommendationQuestion[] = [
     description: "마지막 질문이에요.",
     selectionType: "SINGLE",
     options: [
-      { value: "혼자 먹어요", icon: "🙋", label: "혼자 먹어요" },
-      { value: "든든하게", icon: "💪", label: "든든하게" },
+      { value: "SOLO", icon: "🙋", label: "혼자 먹어요" },
+      { value: "HEARTY", icon: "💪", label: "든든하게" },
       {
-        value: "빨리 먹고 싶어요",
+        value: "QUICK",
         icon: "⏱️",
         label: "빨리 먹고 싶어요",
       },
-      { value: "여럿이 함께", icon: "👥", label: "여럿이 함께" },
-      { value: "ANY", label: "잘 모르겠어요", isFallback: true },
+      { value: "GROUP", icon: "👥", label: "여럿이 함께" },
+      { value: "ANY", icon: "✨", label: "상관없어요" },
     ],
   },
 ];
@@ -108,30 +109,31 @@ const recommendations: MenuRecommendation[] = [
 const initialLogs: MealLog[] = [
   {
     id: "meal-log-1",
-    menuId: "menu-jeyuk",
+    foodId: "menu-jeyuk",
     menuName: "제육덮밥",
-    menuEmoji: "🍛",
     rating: 5,
     note: "맛있어요",
-    photoUrl: "mock://photo-1",
+    photoIds: ["mock-photo-1"],
     eatenAt: new Date().toISOString(),
+    createdAt: new Date().toISOString(),
   },
   {
     id: "meal-log-2",
     menuName: "냉모밀",
-    menuEmoji: "🍜",
     rating: 4,
     note: "괜찮아요",
-    photoUrl: "mock://photo-2",
+    photoIds: ["mock-photo-2"],
     eatenAt: new Date(Date.now() - 86_400_000).toISOString(),
+    createdAt: new Date(Date.now() - 86_400_000).toISOString(),
   },
   {
     id: "meal-log-3",
     menuName: "김치찌개",
-    menuEmoji: "🥘",
     rating: 5,
     note: "맛있어요",
+    photoIds: [],
     eatenAt: new Date(Date.now() - 6 * 86_400_000).toISOString(),
+    createdAt: new Date(Date.now() - 6 * 86_400_000).toISOString(),
   },
 ];
 
@@ -176,22 +178,22 @@ function createSession(
 function updateContext(
   context: RecommendationContext,
   questionKey: string,
-  value: string | number | boolean,
+  values: Array<string | number | boolean>,
 ) {
   const next = {
     ...context,
     contextVersion: context.contextVersion + 1,
   };
-  const normalized = String(value);
-  if (questionKey === "category") next.category = normalized;
-  if (questionKey === "mealForm") next.mealForm = normalized;
-  if (questionKey === "tastes") next.tastes = [normalized];
-  if (questionKey === "situation") next.situation = normalized;
+  const normalized = values.map(String);
+  if (questionKey === "category") next.category = normalized[0];
+  if (questionKey === "mealForm") next.mealForm = normalized[0];
+  if (questionKey === "tastes") next.tastes = normalized;
+  if (questionKey === "situation") next.situation = normalized[0];
   return next;
 }
 
 export class MockApiClient implements ApiClient {
-  async authenticateGuest(): Promise<AuthSession> {
+  async authenticateGuest(_options?: MutationOptions): Promise<AuthSession> {
     await wait();
     return {
       accessToken: `mock-${crypto.randomUUID()}`,
@@ -201,6 +203,7 @@ export class MockApiClient implements ApiClient {
 
   async createRecommendationSession(
     input: CreateRecommendationSessionInput,
+    _options?: MutationOptions,
   ) {
     await wait();
     const session = createSession(input);
@@ -217,7 +220,11 @@ export class MockApiClient implements ApiClient {
     return session;
   }
 
-  async submitAnswer(sessionId: string, input: SubmitAnswerInput) {
+  async submitAnswer(
+    sessionId: string,
+    input: SubmitAnswerInput,
+    _options?: MutationOptions,
+  ) {
     await wait();
     const session = sessions.get(sessionId);
     if (!session) {
@@ -241,11 +248,24 @@ export class MockApiClient implements ApiClient {
       );
     }
 
-    const selectedValue = input.selectedValues[0];
-    const option = session.nextQuestion.options?.find(
-      ({ value }) => value === selectedValue,
-    );
-    if (!option) {
+    if (
+      session.nextQuestion.selectionType === "SINGLE" &&
+      input.selectedValues.length !== 1
+    ) {
+      throw new ApiError(
+        "선택지를 찾을 수 없습니다.",
+        "VALIDATION_ERROR",
+        422,
+      );
+    }
+    const options = session.nextQuestion.options ?? [];
+    if (
+      input.selectedValues.length === 0 ||
+      input.selectedValues.some(
+        (selectedValue) =>
+          !options.some(({ value }) => value === selectedValue),
+      )
+    ) {
       throw new ApiError(
         "선택지를 찾을 수 없습니다.",
         "VALIDATION_ERROR",
@@ -256,7 +276,7 @@ export class MockApiClient implements ApiClient {
     const context = updateContext(
       session.context,
       input.questionKey,
-      option.value,
+      input.selectedValues,
     );
     const nextQuestion = questions[session.progress.current] ?? null;
     const next: RecommendationSession = nextQuestion
@@ -283,34 +303,36 @@ export class MockApiClient implements ApiClient {
     return next;
   }
 
-  async submitFeedback() {
+  async submitFeedback(
+    _input: SubmitFeedbackInput,
+    _options?: MutationOptions,
+  ) {
     await wait();
   }
 
-  async upload(): Promise<Upload> {
+  async upload(_file: File, _options?: MutationOptions): Promise<Upload> {
     await wait();
     return { id: crypto.randomUUID(), url: "mock://uploaded-photo" };
   }
 
-  async createMealLog(input: CreateMealLogInput) {
+  async createMealLog(input: CreateMealLogInput, _options?: MutationOptions) {
     await wait();
     const recommendation = recommendations.find(
       ({ resultId }) => resultId === input.recommendationResultId,
     );
     const mealLog: MealLog = {
       id: crypto.randomUUID(),
-      menuId: input.foodId,
+      ...(input.recommendationResultId
+        ? { recommendationResultId: input.recommendationResultId }
+        : {}),
+      ...(input.foodId ? { foodId: input.foodId } : {}),
       menuName:
         input.customFoodName ?? recommendation?.food.name ?? "선택한 메뉴",
-      menuEmoji: recommendation
-        ? recommendation.food.name.includes("찌개")
-          ? "🥘"
-          : "🍛"
-        : undefined,
       rating: input.rating,
-      note: input.note,
-      photoUrl: input.photoIds?.length ? "mock://uploaded-photo" : undefined,
+      ...(input.note ? { note: input.note } : {}),
+      photoIds: input.photoIds ?? [],
       eatenAt: input.eatenAt ?? new Date().toISOString(),
+      createdAt: new Date().toISOString(),
     };
     mealLogs = [mealLog, ...mealLogs];
     return mealLog;

@@ -5,6 +5,7 @@ import type {
   MealLog,
   RecommendationEligibility,
   RecommendationSession,
+  MutationOptions,
   SubmitAnswerInput,
   SubmitFeedbackInput,
   Upload,
@@ -13,7 +14,9 @@ import type {
 export type ApiErrorCode =
   | "AUTH_REQUIRED"
   | "SESSION_EXPIRED"
+  | "SESSION_NOT_FOUND"
   | "SESSION_VERSION_CONFLICT"
+  | "IDEMPOTENCY_KEY_REUSED"
   | "NETWORK_ERROR"
   | "VALIDATION_ERROR"
   | "UNKNOWN";
@@ -35,9 +38,10 @@ export class ApiError extends Error {
 }
 
 export interface ApiClient {
-  authenticateGuest(): Promise<AuthSession>;
+  authenticateGuest(options?: MutationOptions): Promise<AuthSession>;
   createRecommendationSession(
     input: CreateRecommendationSessionInput,
+    options?: MutationOptions,
   ): Promise<RecommendationSession>;
   getRecommendationSession(
     sessionId: string,
@@ -45,10 +49,17 @@ export interface ApiClient {
   submitAnswer(
     sessionId: string,
     input: SubmitAnswerInput,
+    options?: MutationOptions,
   ): Promise<RecommendationSession>;
-  submitFeedback(input: SubmitFeedbackInput): Promise<void>;
-  upload(file: File): Promise<Upload>;
-  createMealLog(input: CreateMealLogInput): Promise<MealLog>;
+  submitFeedback(
+    input: SubmitFeedbackInput,
+    options?: MutationOptions,
+  ): Promise<void>;
+  upload(file: File, options?: MutationOptions): Promise<Upload>;
+  createMealLog(
+    input: CreateMealLogInput,
+    options?: MutationOptions,
+  ): Promise<MealLog>;
   listMealLogs(): Promise<MealLog[]>;
   getRecommendationEligibility(): Promise<RecommendationEligibility>;
 }

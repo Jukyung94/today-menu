@@ -9,6 +9,7 @@ export enum FeedbackActionType {
 export interface RecommendationFeedback {
   id: string
   actorId: string
+  sessionId: string
   resultId: string
   actionType: FeedbackActionType
   rating?: number

@@ -8,6 +8,10 @@ export interface UploadedFileRecord {
   originalFileName: string
   mimeType: string
   size: number
+  storageProvider: string
+  bucket: string
+  objectKey: string
+  checksumSha256: string
   status: UploadStatus
   createdAt: string
 }

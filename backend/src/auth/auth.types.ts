@@ -1,5 +1,6 @@
 export enum ActorType {
   GUEST = 'GUEST',
+  REGISTERED = 'REGISTERED',
 }
 
 export interface AuthenticatedActor {
@@ -8,6 +9,11 @@ export interface AuthenticatedActor {
 }
 
 export interface AccessTokenRecord extends AuthenticatedActor {
-  accessToken: string
+  accessTokenHash: string
   expiresAt: string
+}
+
+export interface ExternalIdentity {
+  authProvider: 'SUPABASE'
+  authSubject: string
 }

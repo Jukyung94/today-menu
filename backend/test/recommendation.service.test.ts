@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing'
+import { BackendConfigService } from '../src/database/backend-config.service'
 import { DisabledLlmProvider } from '../src/llm/disabled-llm.provider'
 import { LLM_PROVIDER } from '../src/llm/llm.provider'
 import { LlmService } from '../src/llm/llm.service'
@@ -12,6 +13,7 @@ describe('RecommendationService', () => {
       providers: [
         RecommendationService,
         LlmService,
+        BackendConfigService,
         {
           provide: RECOMMENDATION_REPOSITORY,
           useClass: InMemoryRecommendationRepository,
@@ -27,17 +29,20 @@ describe('RecommendationService', () => {
       context: {
         contextVersion: 5,
         category: 'KOREAN',
-        mealForm: 'RICE',
+        mealForm: 'RICE_BOWL',
         tastes: ['SPICY'],
         situation: 'HEARTY',
       },
     })
 
-    expect(recommendations).toHaveLength(3)
-    expect(recommendations[0].food.name).toBe('제육덮밥')
-    expect(recommendations[0].reason).toContain('한식')
-    expect(recommendations[0].matchScore).toBeGreaterThan(
-      recommendations[1].matchScore,
+    expect(recommendations.items).toHaveLength(3)
+    expect(recommendations.records).toHaveLength(3)
+    expect(recommendations.items[0].food.name).toBe('제육덮밥')
+    expect(recommendations.items[0].reason).toContain('한식')
+    expect(recommendations.items[0].matchScore).toBeGreaterThan(
+      recommendations.items[1].matchScore,
     )
+    expect(recommendations.records[0].rulesetVersion).toBe('rules-v1')
+    expect(recommendations.records[0].contextSnapshot.contextVersion).toBe(5)
   })
 })

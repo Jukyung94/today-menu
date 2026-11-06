@@ -10,9 +10,18 @@ export interface RecommendationContext {
   tastes?: string[]
   situation?: string
   budgetMax?: number
-  constraints?: string[]
-  location?: string
-  attributes?: Record<string, string | number | boolean>
+  constraints?:
+    | string[]
+    | {
+        excludedFeatures?: string[]
+      }
+  location?:
+    | string
+    | {
+        latitude: number
+        longitude: number
+      }
+  attributes?: Record<string, unknown>
 }
 
 export interface Food {
@@ -23,7 +32,7 @@ export interface Food {
   tastes: string[]
   situations: string[]
   attributes: string[]
-  estimatedPrice: number
+  estimatedPrice?: number
   imageUrl?: string
 }
 
@@ -36,6 +45,20 @@ export interface RecommendationResult {
   reason: string
   matchedTags: Array<{ key: string; label: string }>
   matchScore: number
+  estimatedPrice?: number
+  contextSnapshot: RecommendationContext
+  foodSnapshot: Food
+  scoreBreakdown: {
+    rulesetVersion: string
+    rules: Array<{
+      key: string
+      rawScore: number
+      weight: number
+      contribution: number
+    }>
+    excludedBy: string[]
+  }
+  rulesetVersion: string
   createdAt: string
 }
 
@@ -52,4 +75,9 @@ export interface RecommendationItem {
   matchedTags: Array<{ key: string; label: string }>
   estimatedPrice?: number
   matchScore: number
+}
+
+export interface RecommendationPlan {
+  items: RecommendationItem[]
+  records: RecommendationResult[]
 }
