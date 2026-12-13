@@ -36,7 +36,8 @@ interface WireMealLog {
   mealLogId: string;
   recommendationResultId?: string;
   foodId?: string;
-  customFoodName?: string;
+  customFoodName?: string | null;
+  food?: { name?: string | null } | null;
   rating: number;
   note?: string;
   photoIds: string[];
@@ -206,7 +207,8 @@ function normalizeMealLog(payload: WireMealLog): MealLog {
       : {}),
     ...(payload.foodId ? { foodId: payload.foodId } : {}),
     menuName:
-      payload.customFoodName ??
+      (typeof payload.customFoodName === "string" && payload.customFoodName.trim()) ||
+      (typeof payload.food?.name === "string" && payload.food.name.trim()) ||
       (payload.foodId ? "추천 메뉴" : "기록한 메뉴"),
     rating: payload.rating,
     ...(payload.note ? { note: payload.note } : {}),

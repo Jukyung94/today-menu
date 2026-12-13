@@ -12,6 +12,15 @@ const originalFetch = globalThis.fetch;
 const calls: CapturedCall[] = [];
 let uploadAttempt = 0;
 
+const mealLogBase = {
+  mealLogId: "00000000-0000-4000-8000-000000000002",
+  foodId: "00000000-0000-4000-8000-000000000003",
+  rating: 5,
+  photoIds: ["00000000-0000-4000-8000-000000000004"],
+  eatenAt: "2026-11-05T03:00:00.000Z",
+  createdAt: "2026-11-05T03:00:00.000Z",
+};
+
 globalThis.fetch = (async (input, init) => {
   const url = String(input);
   const method = init?.method ?? "GET";
@@ -44,19 +53,23 @@ globalThis.fetch = (async (input, init) => {
       status: "READY",
     });
   }
+  if (url.endsWith("/meal-logs") && method === "POST") {
+    return Response.json({
+      ...mealLogBase,
+      customFoodName: "  직접 입력한 메뉴  ",
+      food: { name: "제육덮밥" },
+    });
+  }
   if (url.endsWith("/meal-logs")) {
     return Response.json({
       items: [
-        {
-          mealLogId: "00000000-0000-4000-8000-000000000002",
-          foodId: "00000000-0000-4000-8000-000000000003",
-          rating: 5,
-          photoIds: ["00000000-0000-4000-8000-000000000004"],
-          eatenAt: "2026-11-05T03:00:00.000Z",
-          createdAt: "2026-11-05T03:00:00.000Z",
-        },
+        { ...mealLogBase, food: { name: " 제육덮밥 " } },
+        { ...mealLogBase, customFoodName: " 직접 입력 ", food: { name: "제육덮밥" } },
+        { ...mealLogBase, customFoodName: "  ", food: { name: " 김치찌개 " } },
+        { ...mealLogBase, customFoodName: "  ", food: { name: "  " } },
+        { ...mealLogBase, foodId: undefined, food: null },
       ],
-      total: 1,
+      total: 5,
       limit: 20,
       offset: 0,
     });
@@ -156,8 +169,16 @@ try {
   assert.equal(completed.recommendations[0]?.food.name, "제육덮밥");
 
   const logs = await client.listMealLogs();
-  assert.equal(logs[0]?.menuName, "추천 메뉴");
+  assert.deepEqual(logs.map((log) => log.menuName), [
+    "제육덮밥", "직접 입력", "김치찌개", "추천 메뉴", "기록한 메뉴",
+  ]);
   assert.equal(logs[0]?.photoIds.length, 1);
+
+  const savedLog = await client.createMealLog({
+    foodId: mealLogBase.foodId,
+    rating: 5,
+  });
+  assert.equal(savedLog.menuName, "직접 입력한 메뉴");
 
   await assert.rejects(
     () => client.getRecommendationSession("00000000-0000-4000-8000-000000000005"),

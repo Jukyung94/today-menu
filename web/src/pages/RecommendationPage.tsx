@@ -86,7 +86,6 @@ export function RecommendationPage() {
   const [note, setNote] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [history, setHistory] = useState<MealLog[]>([]);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -104,6 +103,21 @@ export function RecommendationPage() {
       ? flow.session.nextQuestion
       : null;
   const questionKey = question?.key;
+  const isLastQuestion = flow.session?.status === "IN_PROGRESS" &&
+    flow.session.progress.current >= flow.session.progress.estimatedTotal;
+  const progressMessages = {
+    LOADING: "오늘의 추천을 준비하고 있어요.",
+    RECOVERING: "최신 답변을 불러오고 있어요.",
+    SUBMITTING: isLastQuestion
+      ? "취향에 맞는 메뉴를 고르고 있어요."
+      : "다음 질문을 준비하고 있어요.",
+  };
+
+  useEffect(() => {
+    if (view === "saved" || (view === "flow" && flow.status === "SUBMITTING")) {
+      window.scrollTo(0, 0);
+    }
+  }, [view, flow.status]);
 
   useEffect(() => {
     setSelectedValues([]);
@@ -137,7 +151,7 @@ export function RecommendationPage() {
     return () => {
       active = false;
     };
-  }, [view, saved]);
+  }, [view]);
 
   const labels = useMemo(
     () => contextLabels(flow.session?.context ?? { contextVersion: 0 }),
@@ -153,9 +167,7 @@ export function RecommendationPage() {
   }
 
   function selectResult(result: MenuRecommendation) {
-    if (selectedResult?.resultId !== result.resultId) pendingMeal.current = null;
     setSelectedResult(result);
-    setSaved(false);
     setFormError(null);
     setView("log");
     void executeAuthenticatedMutation((options) =>
@@ -177,10 +189,9 @@ export function RecommendationPage() {
 
   async function saveMealLog(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedResult || saving || saved || saveInFlight.current) return;
+    if (!selectedResult || view !== "log" || saveInFlight.current) return;
     saveInFlight.current = true;
     setSaving(true);
-    setSaved(false);
     setFormError(null);
     try {
       let uploadId: string | undefined;
@@ -195,13 +206,15 @@ export function RecommendationPage() {
           uploadedPhoto.current = { file: photo, uploadId };
         }
       }
-      const signature = JSON.stringify({
-        resultId: selectedResult.resultId,
+      const meal = {
+        recommendationResultId: selectedResult.resultId,
         foodId: selectedResult.food.id,
         rating,
-        note: note.trim(),
-        uploadId: uploadId ?? null,
-      });
+        note: note.trim() || undefined,
+        photoIds: uploadId ? [uploadId] : undefined,
+      };
+      // A lost response must not turn a retry of this meal into a new record.
+      const signature = JSON.stringify(meal);
       if (pendingMeal.current?.signature !== signature) {
         pendingMeal.current = {
           signature,
@@ -210,23 +223,15 @@ export function RecommendationPage() {
         };
       }
       const request = pendingMeal.current;
-      await executeAuthenticatedMutation((options) =>
+      await executeAuthenticatedMutation(() =>
         apiClient.createMealLog(
-          {
-            recommendationResultId: selectedResult.resultId,
-            foodId: selectedResult.food.id,
-            rating,
-            note: note.trim() || undefined,
-            photoIds: uploadId ? [uploadId] : undefined,
-            eatenAt: request.eatenAt,
-          },
-          { ...options, idempotencyKey: request.idempotencyKey },
+          { ...meal, eatenAt: request.eatenAt },
+          { idempotencyKey: request.idempotencyKey },
         ),
       );
       pendingMeal.current = null;
       // A completed recommendation should not be restored as an unsaved meal.
       try { clearRecommendationSessionId(); } catch { /* The meal is already saved. */ }
-      setSaved(true);
       setView("saved");
     } catch (error) {
       setFormError(
@@ -266,16 +271,7 @@ export function RecommendationPage() {
             ) : (
               <b aria-hidden="true">{flow.status === "RECOVERING" ? "↻" : "🍽️"}</b>
             )}
-            <h2>
-              {flow.status === "RECOVERING"
-                ? "최신 답변을 불러오고 있어요."
-                : flow.status === "SUBMITTING"
-                  ? flow.session?.status === "IN_PROGRESS" &&
-                    flow.session.progress.current >= flow.session.progress.estimatedTotal
-                    ? "답변을 바탕으로 메뉴를 고르고 있어요."
-                    : "답변을 확인하고 다음 질문을 준비하고 있어요."
-                  : "오늘의 추천을 준비하고 있어요."}
-            </h2>
+            <h2>{progressMessages[flow.status]}</h2>
           </section>
         )}
 
@@ -459,10 +455,7 @@ export function RecommendationPage() {
                   type="button"
                   disabled={saving}
                   className={rating >= score ? "on" : ""}
-                  onClick={() => {
-                    if (score !== rating) pendingMeal.current = null;
-                    setRating(score);
-                  }}
+                  onClick={() => setRating(score)}
                   key={score}
                 >
                   ★
@@ -476,10 +469,7 @@ export function RecommendationPage() {
               id="note"
               value={note}
               disabled={saving}
-              onChange={(event) => {
-                pendingMeal.current = null;
-                setNote(event.target.value);
-              }}
+              onChange={(event) => setNote(event.target.value)}
               placeholder="예: 매콤해서 기분 전환이 됐어요."
             />
             <label className="upload" htmlFor="photo">
@@ -491,7 +481,6 @@ export function RecommendationPage() {
                 onChange={(event) =>
                   {
                     uploadedPhoto.current = null;
-                    pendingMeal.current = null;
                     setPhoto(event.target.files?.[0] ?? null);
                   }
                 }
@@ -513,10 +502,11 @@ export function RecommendationPage() {
       )}
 
       {view === "saved" && (
-        <section className="quiz flow-message" role="status">
+        <section className="quiz flow-message">
           <b aria-hidden="true">✓</b>
-          <p className="eyebrow">식사 기록</p>
-          <h2>오늘의 식사를 기록했어요.</h2>
+          <div role="status">
+            <h2>식사 기록을 저장했어요.</h2>
+          </div>
           <p className="description">남겨주신 기록을 다음 추천에 반영할게요.</p>
           <button className="primary" onClick={() => setView("history")}>
             내 식사 기록 보기 →
