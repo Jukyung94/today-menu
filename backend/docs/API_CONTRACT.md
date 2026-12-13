@@ -1,5 +1,16 @@
 # Today Menu MVP API Contract
 
+## 회원 인증 확인 (2026-12-07)
+
+`GET /auth/me`는 보호된 읽기 endpoint이며 `Idempotency-Key`가 필요하지 않습니다.
+성공 응답은 `{ "actor": { "id": "uuid", "type": "GUEST" } }` 또는
+`{ "actor": { "id": "uuid", "type": "REGISTERED" } }`입니다. 유효한 guest token
+또는 `AUTH_PROVIDER=GUEST_AND_SUPABASE`에서 검증한 회원 JWT를 사용합니다.
+이메일/비밀번호·OAuth·확인/복구 메일은 Supabase Auth가 처리하고 Backend에
+비밀번호를 보내지 않습니다. 회원 Auth에는 `SUPABASE_URL`과
+`SUPABASE_PUBLISHABLE_KEY`를 사용합니다. Storage 서버 secret과 분리합니다.
+회원과 guest 기록은 별개이며 `/auth/guest-migration`은 제공하지 않습니다.
+
 Base URL은 `/api/v1`입니다. 모든 field는 `camelCase`, enum은
 `UPPER_SNAKE_CASE`, ID는 UUID, 시간은 ISO 8601 UTC 문자열입니다.
 

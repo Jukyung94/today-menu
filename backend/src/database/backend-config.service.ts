@@ -52,14 +52,15 @@ export class BackendConfigService {
       this.require('DATABASE_URL')
       this.require('IDEMPOTENCY_SCOPE_SECRET')
     }
-    if (
-      this.authProvider === AuthProviderMode.GUEST_AND_SUPABASE ||
-      this.storageProvider === StorageProviderMode.SUPABASE
-    ) {
+    if (this.authProvider === AuthProviderMode.GUEST_AND_SUPABASE) {
       this.require('SUPABASE_URL')
-      this.require('SUPABASE_SECRET_KEY')
+      if (!this.supabasePublishableKey && !this.supabaseSecretKey) {
+        this.require('SUPABASE_PUBLISHABLE_KEY')
+      }
     }
     if (this.storageProvider === StorageProviderMode.SUPABASE) {
+      this.require('SUPABASE_URL')
+      this.require('SUPABASE_SECRET_KEY')
       this.require('SUPABASE_STORAGE_BUCKET')
     }
     if (this.llmProvider === LlmProviderMode.OLLAMA) {
@@ -80,6 +81,10 @@ export class BackendConfigService {
     return this.optional('SUPABASE_SECRET_KEY')
   }
 
+  get supabasePublishableKey(): string | undefined {
+    return this.optional('SUPABASE_PUBLISHABLE_KEY')
+  }
+
   get supabaseStorageBucket(): string {
     return this.optional('SUPABASE_STORAGE_BUCKET') ?? 'meal-photos'
   }
@@ -97,11 +102,11 @@ export class BackendConfigService {
   }
 
   get ollamaTimeoutMs(): number {
-    return this.readInteger('OLLAMA_TIMEOUT_MS', 15_000, 1_000, 25_000)
+    return this.readInteger('OLLAMA_TIMEOUT_MS', 8_000, 1_000, 25_000)
   }
 
   get ollamaTotalBudgetMs(): number {
-    return this.readInteger('OLLAMA_TOTAL_BUDGET_MS', 20_000, 1_000, 25_000)
+    return this.readInteger('OLLAMA_TOTAL_BUDGET_MS', 8_000, 1_000, 25_000)
   }
 
   get ollamaMaxConcurrency(): number {
@@ -110,6 +115,34 @@ export class BackendConfigService {
 
   get ollamaMaxOutputTokens(): number {
     return this.readInteger('OLLAMA_MAX_OUTPUT_TOKENS', 96, 16, 256)
+  }
+
+  get ollamaBatchMaxOutputTokens(): number {
+    return this.readInteger('OLLAMA_BATCH_MAX_OUTPUT_TOKENS', 256, 64, 768)
+  }
+
+  get ollamaKeepAlive(): string {
+    const value = this.optional('OLLAMA_KEEP_ALIVE') ?? '10m'
+    if (value !== '0' && !/^[1-9]\d*(s|m|h)$/.test(value)) {
+      throw new Error('OLLAMA_KEEP_ALIVE must be 0 or a duration such as 10m.')
+    }
+    return value
+  }
+
+  get ollamaWarmupOnStart(): boolean {
+    const value = this.optional('OLLAMA_WARMUP_ON_START') ?? 'false'
+    if (value !== 'true' && value !== 'false') {
+      throw new Error('OLLAMA_WARMUP_ON_START must be true or false.')
+    }
+    return value === 'true'
+  }
+
+  get ollamaCacheTtlMs(): number {
+    return this.readInteger('OLLAMA_CACHE_TTL_MS', 600_000, 0, 3_600_000)
+  }
+
+  get ollamaCacheMaxEntries(): number {
+    return this.readInteger('OLLAMA_CACHE_MAX_ENTRIES', 256, 1, 2_000)
   }
 
   get ollamaContextTokens(): number {

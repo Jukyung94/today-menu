@@ -36,8 +36,13 @@ update(backendPath, {
   OLLAMA_MODEL: model,
   ...(model.startsWith('gpt-oss') ? { OLLAMA_THINK_LEVEL: 'low' } : {}),
   OLLAMA_MAX_OUTPUT_TOKENS: '128',
-  OLLAMA_TIMEOUT_MS: '15000',
-  OLLAMA_TOTAL_BUDGET_MS: '20000',
+  OLLAMA_TIMEOUT_MS: '8000',
+  OLLAMA_TOTAL_BUDGET_MS: '8000',
+  OLLAMA_BATCH_MAX_OUTPUT_TOKENS: '256',
+  OLLAMA_KEEP_ALIVE: '10m',
+  OLLAMA_WARMUP_ON_START: 'true',
+  OLLAMA_CACHE_TTL_MS: '600000',
+  OLLAMA_CACHE_MAX_ENTRIES: '256',
 });
 const dataPath = resolve(rootDirectory, 'data/.env');
 const data = parse(readFileSync(dataPath));

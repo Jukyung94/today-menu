@@ -51,4 +51,59 @@ describe('LlmService', () => {
       ollamaMaxConcurrency: 1,
     } as BackendConfigService
   }
+
+  it('batches cache misses and serves repeated conditions without another model call', async () => {
+    const provider: LlmProvider = {
+      createReason: jest.fn(),
+      createReasons: jest.fn().mockResolvedValue(['새로운 이유예요.']),
+    }
+    const service = new LlmService(provider, config())
+    await expect(service.createReasonsWithFallback([input])).resolves.toEqual(['새로운 이유예요.'])
+    await expect(service.createReasonsWithFallback([input])).resolves.toEqual(['새로운 이유예요.'])
+    expect(provider.createReasons).toHaveBeenCalledTimes(1)
+    expect(provider.createReason).not.toHaveBeenCalled()
+  })
+
+  it('coalesces concurrent identical generation requests', async () => {
+    const provider: LlmProvider = {
+      createReason: jest.fn(),
+      createReasons: jest.fn().mockResolvedValue(['공유된 이유예요.']),
+    }
+    const service = new LlmService(provider, config())
+    const responses = await Promise.all([service.createReasonsWithFallback([input]), service.createReasonsWithFallback([input])])
+    expect(responses).toEqual([['공유된 이유예요.'], ['공유된 이유예요.']])
+    expect(provider.createReasons).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not cache failed batches or retry them sequentially', async () => {
+    const provider: LlmProvider = {
+      createReason: jest.fn(),
+      createReasons: jest.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce(['복구된 이유예요.']),
+    }
+    const service = new LlmService(provider, config())
+    await expect(service.createReasonsWithFallback([input])).resolves.toEqual(['한식 조건과 잘 맞는 메뉴예요.'])
+    await expect(service.createReasonsWithFallback([input])).resolves.toEqual(['복구된 이유예요.'])
+    expect(provider.createReasons).toHaveBeenCalledTimes(2)
+    expect(provider.createReason).not.toHaveBeenCalled()
+  })
+
+  it('refreshes expired cache entries and separates different conditions', async () => {
+    let now = 1_000
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => now)
+    try {
+      const provider: LlmProvider = {
+        createReason: jest.fn(),
+        createReasons: jest.fn().mockResolvedValue(['새 이유예요.']),
+      }
+      const options = { ...config(), ollamaCacheTtlMs: 100 } as BackendConfigService
+      const service = new LlmService(provider, options)
+      await service.createReasonsWithFallback([input])
+      await service.createReasonsWithFallback([{ ...input, matchedLabels: ['다른 조건'] }])
+      now += 101
+      await service.createReasonsWithFallback([input])
+      expect(provider.createReasons).toHaveBeenCalledTimes(3)
+    } finally {
+      clock.mockRestore()
+    }
+  })
 })

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, UnauthorizedException } from '@nestjs/common'
 import { Prisma } from '../generated/prisma/client'
 import { ActorKind } from '../generated/prisma/enums'
 import { PrismaService } from '../database/prisma.service'
@@ -114,15 +114,20 @@ export class PrismaAuthRepository implements AuthRepository {
       update: {
         kind: ActorKind.REGISTERED,
         lastSeenAt: new Date(),
-        deletedAt: null,
       },
       create: {
         kind: ActorKind.REGISTERED,
         authProvider: identity.authProvider,
         authSubject: identity.authSubject,
       },
-      select: { id: true },
+      select: { id: true, deletedAt: true },
     })
+    if (actor.deletedAt) {
+      throw new UnauthorizedException({
+        code: 'INVALID_ACCESS_TOKEN',
+        message: 'The access token is invalid or expired.',
+      })
+    }
     return { actorId: actor.id, actorType: ActorType.REGISTERED }
   }
 }

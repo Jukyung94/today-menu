@@ -11,16 +11,12 @@ import { OllamaLlmProvider } from './ollama-llm.provider'
 @Module({
   providers: [
     LlmService,
-    OllamaLlmProvider,
     {
       provide: LLM_PROVIDER,
-      inject: [BackendConfigService, OllamaLlmProvider],
-      useFactory: (
-        config: BackendConfigService,
-        ollama: OllamaLlmProvider,
-      ) =>
+      inject: [BackendConfigService],
+      useFactory: (config: BackendConfigService) =>
         config.llmProvider === LlmProviderMode.OLLAMA
-          ? ollama
+          ? new OllamaLlmProvider(config)
           : new DisabledLlmProvider(),
     },
   ],

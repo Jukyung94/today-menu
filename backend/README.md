@@ -1,5 +1,10 @@
 # Today Menu Backend
 
+개발 실행은 Node watch와 ts-node의 TypeScript compiler를 사용합니다.
+NestJS의 생성자 의존성 주입에 필요한 emitDecoratorMetadata를 유지하기 위한 설정입니다.
+esbuild 기반 tsx로 실행하면 정상 import된 서비스도 런타임 의존성이 undefined가 될 수 있습니다.
+개발 loader의 기동 검증은 npm.cmd run test:startup으로 실행합니다.
+
 Today Menu MVP의 공용 API를 제공하는 NestJS + TypeScript 모듈형 모놀리스입니다.
 
 ## 현재 구현 범위
@@ -74,42 +79,42 @@ npm.cmd start
 
 ## Local Ollama (선택)
 
-Ollama는 규칙 기반으로 고른 후보의 **추천 이유 문장만** 보완합니다. 후보 선정,
-제외 조건, 점수와 최종 fallback은 계속 Backend 규칙 엔진이 소유합니다. 음식명,
-음식 분류, 검증된 조건 label만 로컬 모델로 보내며 actor ID, token, DB URL, 사진,
-정밀 위치는 보내지 않습니다.
+Ollama는 DB에서 규칙 기반으로 고른 후보의 추천 이유만 보완합니다.
+공개 API와 후보 선정은 유지하며, 음식명·분류·매칭 라벨만 모델에 보냅니다.
+[성능 측정·운영 설정](./docs/LLM_PERFORMANCE.md)에 상세 결과가 있습니다.
 
-```powershell
-$env:LLM_PROVIDER="OLLAMA"
-$env:OLLAMA_BASE_URL="http://127.0.0.1:11434"
-$env:OLLAMA_MODEL="gpt-oss:20b"
-$env:OLLAMA_TIMEOUT_MS="15000"
-$env:OLLAMA_TOTAL_BUDGET_MS="20000"
-$env:OLLAMA_MAX_CONCURRENCY="1"
-$env:OLLAMA_MAX_OUTPUT_TOKENS="96"
-$env:OLLAMA_CONTEXT_TOKENS="2048"
-# gpt-oss 계열에서만 필요하면 설정합니다. 다른 모델에는 비워 둡니다.
-$env:OLLAMA_THINK_LEVEL="low"
-npm.cmd run dev
-```
+    LLM_PROVIDER=OLLAMA
+    OLLAMA_BASE_URL=http://127.0.0.1:11434
+    OLLAMA_MODEL=gpt-oss:20b
+    OLLAMA_THINK_LEVEL=low
+    OLLAMA_CONTEXT_TOKENS=2048
+    OLLAMA_TIMEOUT_MS=8000
+    OLLAMA_TOTAL_BUDGET_MS=8000
+    OLLAMA_BATCH_MAX_OUTPUT_TOKENS=256
+    OLLAMA_KEEP_ALIVE=10m
+    OLLAMA_WARMUP_ON_START=true
+    OLLAMA_CACHE_TTL_MS=600000
+    OLLAMA_CACHE_MAX_ENTRIES=256
 
-`OLLAMA_MODEL`은 설치된 모델명으로 명시해야 하며, 예시의 `gpt-oss:20b`는
-hardcode되지 않습니다. provider는 `/api/chat`에 `stream:false`로 요청하고
-`message.content`만 사용합니다. timeout, 연결/HTTP 오류, malformed·빈 응답은
-규칙 기반 이유로 즉시 fallback합니다. 자동 model pull·재시도는 하지 않습니다.
+위 값은 backend/.env에서 설정합니다. gpt-oss는 현재 개발 모델의 예시이며,
+모델명은 코드에 고정하지 않습니다. 다른 모델은 지원하는 thinking 옵션을 확인하세요.
 
-`OLLAMA_TIMEOUT_MS`는 한 후보의 상한(1–25초), `OLLAMA_TOTAL_BUDGET_MS`는 한
-추천 응답 전체의 상한(1–25초)입니다. cold model load 시간은 별도이며 첫 요청이
-이 예산을 넘으면 정상적으로 fallback합니다. Ollama 활성화 DB 모드의 마지막
-답변/개인화 추천은 추론 전에 DB transaction을 열지 않고, 결과 저장과
-idempotency 완료만 짧은 transaction으로 확정합니다.
+최대 세 메뉴의 이유를 한 번의 structured JSON 요청으로 생성합니다. 성공한 이유는
+모델·음식·조건별로 최대 256개, 10분간 캐시하며 동시 중복 요청을 합칩니다.
+잘못된 JSON/빈 응답/오류/시간 초과는 기본 설명으로 처리하고 실패 결과는 캐시하지 않습니다.
 
-실제 로컬 연결은 아래 명령으로 한 번만 확인할 수 있습니다. 이 명령은 모델을
-download하지 않으며, 짧은 채팅 요청만 수행합니다.
+시작 시 비동기 워밍업은 HTTP 기동을 막지 않습니다. cold load가 끝나기 전에는
+기본 설명이 나올 수 있으므로 ollama_warmup ready:true 로그를 확인하세요.
+모델 유지 시간이 길어지면 재로딩이 줄지만 GPU 메모리는 그만큼 오래 사용합니다.
 
-```powershell
-npm.cmd run ollama:smoke
-```
+LLM 활성화 DB 모드에서는 추론 중 transaction을 열지 않고, 결과 저장과
+idempotency 완료만 짧은 transaction으로 처리합니다.
+
+    npm.cmd run ollama:smoke
+    npm.cmd run ollama:benchmark
+    node scripts/benchmark-reasons.mjs
+
+새 모델을 자동 다운로드하지 않습니다. DB 밖 음식을 생성하는 기능은 후속 범위입니다.
 
 ## 공통 HTTP 규칙
 

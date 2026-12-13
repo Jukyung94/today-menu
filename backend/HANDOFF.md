@@ -1,5 +1,16 @@
 # Backend Handoff Requests
 
+## 2026-11-29 LLM 속도 개선 통합
+
+- 대상: Coordinator
+- 같은 gpt-oss:20b에서 원인 측정과 일괄 요청·성공 캐시·중복 생성 합치기를 적용했습니다.
+- 이전의 15초/20초 및 후보별 순차 호출 설명은 아래 성능 문서의 현재 설정으로 대체합니다.
+- 로컬 설정은 8초 예산, 10분 모델 유지, 시작 시 비동기 워밍업입니다.
+- Provider/Service 단위 실측: 일괄 생성 1,067.94ms, 캐시 응답 0.09ms.
+- Backend build, 43개 테스트와 실제 DB/Ollama 재시작 smoke를 통과했습니다.
+- 세부 수치·리소스·재현 명령은 docs/LLM_PERFORMANCE.md에 있습니다.
+- DB 밖 신규 음식 생성은 구현하지 않았으며 후속 범위로 유지합니다.
+
 ## 2026-11-05 Supabase 영속 Repository 적용 순서
 
 - 대상: Data | Coordinator

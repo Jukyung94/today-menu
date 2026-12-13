@@ -37,6 +37,7 @@ MVP API:
 ```text
 GET  /health
 POST /auth/guest
+GET  /auth/me
 POST /recommendation-sessions
 GET  /recommendation-sessions/{sessionId}
 POST /recommendation-sessions/{sessionId}/answers

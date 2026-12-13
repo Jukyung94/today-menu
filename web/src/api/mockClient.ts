@@ -193,6 +193,9 @@ function updateContext(
 }
 
 export class MockApiClient implements ApiClient {
+  async getCurrentActor(): Promise<{ id: string; type: "GUEST" | "REGISTERED" }> {
+    throw new ApiError("회원 계정 확인은 실제 API 연결이 필요합니다.", "UNKNOWN");
+  }
   async authenticateGuest(_options?: MutationOptions): Promise<AuthSession> {
     await wait();
     return {

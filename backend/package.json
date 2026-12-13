@@ -5,10 +5,13 @@
   "description": "Today Menu NestJS modular monolith API",
   "scripts": {
     "predev": "npm run prisma:generate",
-    "dev": "tsx watch src/main.ts",
+    "dev": "node --watch --require ts-node/register/transpile-only src/main.ts",
+    "test:startup": "node --require ts-node/register/transpile-only scripts/check-startup.cjs",
     "smoke:integration": "node scripts/integration-smoke.mjs",
     "configure:local": "node scripts/configure-local.mjs",
     "ollama:smoke": "node scripts/ollama-smoke-test.mjs",
+    "ollama:benchmark": "node scripts/benchmark-ollama.mjs",
+    "configure:llm": "node scripts/configure-llm.mjs",
     "prisma:sync-schema": "node scripts/sync-prisma-schema.mjs",
     "prisma:generate": "npm run prisma:sync-schema && prisma generate --config prisma.config.ts",
     "prebuild": "npm run prisma:generate",
@@ -42,7 +45,7 @@
     "jest": "^30.0.5",
     "supertest": "^7.1.4",
     "ts-jest": "^29.4.1",
-    "tsx": "^4.19.3",
+    "ts-node": "^10.9.2",
     "typescript": "^5.8.3",
     "prisma": "^7.9.0"
   },

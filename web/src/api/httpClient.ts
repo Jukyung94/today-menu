@@ -300,6 +300,13 @@ export class HttpApiClient implements ApiClient {
     );
   }
 
+  async getCurrentActor(): Promise<{ id: string; type: "GUEST" | "REGISTERED" }> {
+    const payload = asRecord(await this.request<unknown>("/auth/me"), "actor payload");
+    const actor = asRecord(payload.actor, "actor");
+    if (actor.type !== "GUEST" && actor.type !== "REGISTERED") throw invalidResponse("actor.type");
+    return { id: stringValue(actor.id, "actor.id")!, type: actor.type };
+  }
+
   async createRecommendationSession(
     input: CreateRecommendationSessionInput,
     options?: MutationOptions,

@@ -20,10 +20,14 @@ describe('BackendConfigService', () => {
     delete process.env.IDEMPOTENCY_SCOPE_SECRET
     delete process.env.SUPABASE_URL
     delete process.env.SUPABASE_SECRET_KEY
+    delete process.env.SUPABASE_PUBLISHABLE_KEY
     delete process.env.LLM_PROVIDER
     delete process.env.OLLAMA_BASE_URL
     delete process.env.OLLAMA_MODEL
     delete process.env.OLLAMA_TIMEOUT_MS
+    delete process.env.OLLAMA_KEEP_ALIVE
+    delete process.env.OLLAMA_WARMUP_ON_START
+    delete process.env.OLLAMA_CACHE_TTL_MS
   })
 
   afterAll(() => {
@@ -66,6 +70,16 @@ describe('BackendConfigService', () => {
     expect(() => new BackendConfigService()).toThrow('SUPABASE_URL')
   })
 
+  it('uses a publishable key for Auth without requiring Storage secrets', () => {
+    process.env.AUTH_PROVIDER = 'GUEST_AND_SUPABASE'
+    process.env.SUPABASE_URL = 'https://project.example'
+    expect(() => new BackendConfigService()).toThrow('SUPABASE_PUBLISHABLE_KEY')
+    process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test'
+    expect(new BackendConfigService().supabasePublishableKey).toBe('sb_publishable_test')
+    process.env.STORAGE_PROVIDER = 'SUPABASE'
+    expect(() => new BackendConfigService()).toThrow('SUPABASE_SECRET_KEY')
+  })
+
   it('requires an explicit model for the Ollama provider', () => {
     process.env.LLM_PROVIDER = 'OLLAMA'
     process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:11434'
@@ -81,5 +95,15 @@ describe('BackendConfigService', () => {
     expect(config.llmProvider).toBe(LlmProviderMode.OLLAMA)
     expect(config.ollamaTimeoutMs).toBe(15_000)
     expect(config.ollamaContextTokens).toBe(2_048)
+  })
+
+  it('provides bounded latency and explicit model-residency settings', () => {
+    const config = new BackendConfigService()
+    expect(config.ollamaTotalBudgetMs).toBe(8_000)
+    expect(config.ollamaKeepAlive).toBe('10m')
+    expect(config.ollamaWarmupOnStart).toBe(false)
+    expect(config.ollamaCacheMaxEntries).toBe(256)
+    process.env.OLLAMA_KEEP_ALIVE = 'forever'
+    expect(() => config.ollamaKeepAlive).toThrow('OLLAMA_KEEP_ALIVE')
   })
 })

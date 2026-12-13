@@ -38,6 +38,7 @@ export class ApiError extends Error {
 }
 
 export interface ApiClient {
+  getCurrentActor(): Promise<{ id: string; type: "GUEST" | "REGISTERED" }>;
   authenticateGuest(options?: MutationOptions): Promise<AuthSession>;
   createRecommendationSession(
     input: CreateRecommendationSessionInput,

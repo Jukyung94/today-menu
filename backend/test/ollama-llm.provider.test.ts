@@ -53,7 +53,7 @@ describe('OllamaLlmProvider', () => {
       model: 'gpt-oss:20b',
       stream: false,
       options: { temperature: 0, num_predict: 96, num_ctx: 2048 },
-      keep_alive: '1m',
+      keep_alive: '10m',
     })
     expect(JSON.stringify(received)).not.toContain('actorId')
     expect(JSON.stringify(received)).not.toContain('latitude')
@@ -82,6 +82,34 @@ describe('OllamaLlmProvider', () => {
       setTimeout(() => response.end('{}'), 1_100).unref()
     }
     await expect(provider(1_000).createReason(input())).resolves.toBeNull()
+  })
+
+  it('generates all reasons in one structured request and preserves order', async () => {
+    let received: Record<string, unknown> | undefined
+    responseHandler = (body, response) => {
+      received = JSON.parse(body)
+      response.end(JSON.stringify({
+        message: { content: JSON.stringify({ reasons: ['첫 번째 이유예요.', '두 번째 이유예요.'] }) },
+      }))
+    }
+    await expect(provider().createReasons([input(), input()])).resolves.toEqual(['첫 번째 이유예요.', '두 번째 이유예요.'])
+    expect(received?.format).toMatchObject({ type: 'object', required: ['reasons'] })
+    expect(JSON.stringify(received)).not.toContain('must-not-be-sent')
+    expect(JSON.stringify(received)).not.toContain('latitude')
+  })
+
+  it('falls back on a wrong-size batch instead of matching a reason to the wrong food', async () => {
+    responseHandler = (_body, response) => {
+      response.end(JSON.stringify({ message: { content: JSON.stringify({ reasons: ['하나뿐이에요.'] }) } }))
+    }
+    await expect(provider().createReasons([input(), input()])).resolves.toEqual([null, null])
+  })
+
+  it('uses fallback only for an invalid item within a correctly sized batch', async () => {
+    responseHandler = (_body, response) => {
+      response.end(JSON.stringify({ message: { content: JSON.stringify({ reasons: ['조건에 맞는 이유예요.', '알레르기에 안전해요.'] }) } }))
+    }
+    await expect(provider().createReasons([input(), input()])).resolves.toEqual(['조건에 맞는 이유예요.', null])
   })
 
   function provider(timeoutMs = 2_000): OllamaLlmProvider {

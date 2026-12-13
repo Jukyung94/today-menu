@@ -1,5 +1,27 @@
 # Supabase / Ollama integration — 2026-11-06
 
+## 2026-12-07 이메일 인증 통합 업데이트
+
+- 별도 Web 작업공간의 이메일 가입/로그인/재발송/비밀번호 복구와 PKCE callback,
+  회원 세션/명시적 guest 선택을 현재 실행 프로젝트에 선별 통합했습니다.
+- Backend에 `GET /api/v1/auth/me`, Supabase 서명/issuer/expiry/audience/role/UUID/
+  인증수준/비익명 회원 claim 검증 및 삭제 회원 재활성화 방지를 반영했습니다.
+- Auth 검증용 publishable key와 Storage 서버 secret을 분리했습니다. 로컬
+  Backend는 `GUEST_AND_SUPABASE`, `DATABASE`, `OLLAMA`를 사용합니다.
+- 회원 기록은 guest 기록과 별개입니다. 미완성 guest migration은 통합하지 않았으며
+  UI에도 노출하지 않습니다. Data 스키마/migration과 원격 계정 설정은 바꾸지 않았습니다.
+- LLM batch/cache/warmup, TypeScript 개발 loader 및 사용자 환경 예제 변경을 보존했습니다.
+- 검증: Backend build + 12 suites / 56 tests + dev startup 통과; Web build/lint/
+  HTTP·auth fixtures 통과. 실제 브라우저에서 이메일 로그인/가입/복구 화면 확인,
+  Web `/login` 및 API proxy health 200, 인증 없는 `/auth/me` 401을 확인했습니다.
+- 실제 사용자의 가입 확인 메일 수신·로그인·refresh·OAuth 성공은 아직 미검증입니다.
+  Supabase redirect URL 등록은 사용자가 완료했다고 알려 주었습니다.
+- npm audit는 기존 Web 의존성의 high 경고 5건을 보고했습니다(라우터/Vite 및
+  간접 개발 의존성). 신규 Supabase 패키지 경고는 없으며, 운영 전 별도 보완이 필요합니다.
+- 변경은 미커밋 로컬 상태입니다. 기존 작업공간을 덮어쓰거나 push/merge하지 않았습니다.
+
+아래 내용은 이전 통합 체크포인트 기록입니다.
+
 Data·Backend·Web 담당 작업을 통합한 개발용 체크포인트입니다.
 
 ## Completed

@@ -15,19 +15,28 @@ export class SupabaseAuthProvider implements ExternalAuthProvider {
   }
 
   async verify(accessToken: string) {
-    const { data, error } =
-      await this.supabase.client.auth.getClaims(accessToken)
+    let verified
+    try {
+      verified = await this.supabase.auth.auth.getClaims(accessToken)
+    } catch {
+      return null
+    }
+    const { data, error } = verified
     if (error || !data?.claims) {
       return null
     }
 
-    const { iss, exp, sub } = data.claims
+    const { iss, exp, sub, aud, role, aal, is_anonymous } = data.claims
     if (
       iss !== this.issuer ||
       typeof exp !== 'number' ||
       exp <= Math.floor(Date.now() / 1000) ||
       typeof sub !== 'string' ||
-      !sub
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sub) ||
+      !(aud === 'authenticated' || (Array.isArray(aud) && aud.includes('authenticated'))) ||
+      role !== 'authenticated' ||
+      (aal !== 'aal1' && aal !== 'aal2') ||
+      is_anonymous !== false
     ) {
       return null
     }

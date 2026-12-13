@@ -1,5 +1,7 @@
-import { Controller, HttpCode, HttpStatus, Post } from '@nestjs/common'
+import { Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common'
 import { Public } from '../shared/http/public.decorator'
+import { CurrentActor } from '../shared/http/current-actor.decorator'
+import type { AuthenticatedActor } from './auth.types'
 import { AuthService } from './auth.service'
 
 @Controller('auth')
@@ -11,5 +13,10 @@ export class AuthController {
   @HttpCode(HttpStatus.CREATED)
   createGuest() {
     return this.authService.createGuest()
+  }
+
+  @Get('me')
+  me(@CurrentActor() actor: AuthenticatedActor) {
+    return { actor: { id: actor.actorId, type: actor.actorType } }
   }
 }

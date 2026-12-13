@@ -1,5 +1,23 @@
 # Web Workspace
 
+## 회원 인증 통합 (2026-12-07)
+
+- `/login`에 이메일 가입·로그인, 확인 메일 재발송, 비밀번호 찾기를 제공합니다.
+- `/auth/callback`, `/auth/recovery`는 Supabase PKCE 복귀 경로입니다. 이메일 링크는
+  가입/복구를 시작한 브라우저와 같은 주소(origin)에서 열어야 합니다.
+- `web/.env.local`에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`를 설정합니다.
+  공개 키만 사용하며 DB URL, secret/service-role key는 웹에 넣지 않습니다.
+- Supabase에 같은 Web origin의 Site URL 및 두 복귀 경로를 허용해야 합니다.
+  일반 사용자에게 확인/복구 메일을 보내려면 별도 SMTP 설정이 필요합니다.
+- 소셜 로그인은 Supabase provider 설정과 `VITE_AUTH_GOOGLE_ENABLED=true` 또는
+  `VITE_AUTH_KAKAO_ENABLED=true` 설정이 모두 준비된 경우에만 사용합니다.
+- 로그인 후 `/api/v1/auth/me`로 Backend 회원 연결을 검증합니다. 회원과 게스트는
+  별도 기록을 사용하며, 게스트 기록 이전 UI/API는 이번 통합에서 제공하지 않습니다.
+- 회원 세션 상실 시 자동 guest 재발급을 하지 않습니다. 로그인 또는 명시적인
+  게스트 선택이 필요합니다. 계정 변경 시 추천 상태를 비웁니다.
+- `npm run test:http`는 HTTP adapter와 회원/게스트 격리 fixture를 검증합니다.
+  실제 이메일 수신·사용자 로그인·토큰 갱신 성공은 별도 실계정 검증이 필요합니다.
+
 React, Vite, TypeScript 기반 브라우저용 Today Menu 서비스입니다.
 
 ## 소유 범위
